@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FINO Scheduler — Results</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #FAFAFA;
+      color: #1a1a1a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header { padding: 20px 24px 12px; }
+    .header-logo { font-size: 28px; font-weight: 700; font-style: italic; color: #EF3E23; line-height: 1; }
+    .header-sub { font-size: 12px; color: #888; margin-top: 2px; }
+
+    .footer { text-align: center; padding: 24px 16px; font-size: 12px; color: #999; margin-top: auto; }
+    .footer a { color: #999; }
+
+    .main { max-width: 700px; margin: 0 auto; padding: 40px 24px; width: 100%; flex: 1; }
+
+    .loading { text-align: center; padding: 80px 20px; color: #888; font-size: 15px; }
+
+    .status-screen { text-align: center; padding: 60px 20px; }
+    .status-screen h2 { font-size: 22px; margin-bottom: 12px; }
+    .status-screen p { font-size: 16px; color: #555; line-height: 1.5; }
+    .status-screen a { color: #EF3E23; }
+
+    h1 { font-size: 26px; font-weight: 700; line-height: 1.25; margin-bottom: 4px; }
+    .meta { font-size: 14px; color: #666; margin-bottom: 24px; line-height: 1.6; }
+    .meta strong { color: #1a1a1a; }
+
+    /* Date section */
+    .date-section { margin-bottom: 24px; }
+    .date-heading {
+      font-size: 16px; font-weight: 700; margin-bottom: 10px;
+      padding-bottom: 6px; border-bottom: 1px solid #e0e0e0;
+    }
+
+    .slot-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 8px 0;
+    }
+    .slot-label {
+      width: 100px; font-size: 14px; font-weight: 600; color: #555; flex-shrink: 0;
+    }
+    .slot-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 14px; font-size: 13px; font-weight: 600;
+      border-radius: 20px; border: none; cursor: pointer;
+      font-family: inherit; transition: all 0.15s;
+    }
+    .slot-pill:hover { filter: brightness(0.92); }
+    .slot-pill.green { background: #D4EDDA; color: #155724; }
+    .slot-pill.yellow { background: #FFF3CD; color: #856404; }
+    .slot-pill.gray { background: #E9ECEF; color: #6C757D; cursor: default; }
+    .slot-pill.gray:hover { filter: none; }
+    .slot-names {
+      font-size: 12px; color: #888; margin-left: 4px; flex: 1;
+    }
+
+    /* Respondents list */
+    .respondents { margin-top: 32px; }
+    .respondents h3 { font-size: 15px; font-weight: 600; margin-bottom: 10px; color: #555; }
+    .resp-list { list-style: none; }
+    .resp-list li {
+      padding: 8px 0; border-bottom: 1px solid #f0f0f0;
+      font-size: 14px; display: flex; align-items: center; gap: 8px;
+    }
+    .resp-list li:last-child { border-bottom: none; }
+    .resp-name { font-weight: 600; }
+    .resp-email { color: #888; font-size: 13px; }
+
+    /* Confirm dialog */
+    .confirm-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100;
+    }
+    .confirm-dialog {
+      background: #fff; border-radius: 12px; padding: 28px 32px;
+      max-width: 420px; width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+    }
+    .confirm-dialog h3 { font-size: 18px; margin-bottom: 8px; }
+    .confirm-dialog p { font-size: 15px; color: #555; margin-bottom: 20px; line-height: 1.5; }
+    .confirm-actions { display: flex; gap: 10px; justify-content: flex-end; }
+    .confirm-actions button {
+      padding: 10px 20px; font-size: 14px; font-weight: 600;
+      border-radius: 6px; cursor: pointer; font-family: inherit; border: none;
+    }
+    .btn-cancel { background: #e9ecef; color: #333; }
+    .btn-cancel:hover { background: #dee2e6; }
+    .btn-confirm { background: #EF3E23; color: #fff; }
+    .btn-confirm:hover { opacity: 0.9; }
+    .btn-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Confirmed banner */
+    .confirmed-banner {
+      background: #D4EDDA; border: 1px solid #A3D9B1; border-radius: 10px;
+      padding: 20px 24px; margin-bottom: 28px; text-align: center;
+    }
+    .confirmed-banner .cb-label { font-size: 12px; font-weight: 600; color: #155724; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .confirmed-banner .cb-date { font-size: 20px; font-weight: 700; color: #155724; }
+    .confirmed-banner .cb-block { font-size: 14px; color: #1B7A3A; margin-top: 2px; }
+
+    /* Post-confirm screen */
+    .post-confirm { text-align: center; padding: 20px 0; }
+    .post-confirm h2 { font-size: 24px; margin-bottom: 8px; }
+    .post-confirm p { font-size: 15px; color: #555; line-height: 1.6; margin-bottom: 16px; }
+    .copy-block {
+      background: #fff; border: 1px solid #e0e0e0; border-radius: 8px;
+      padding: 14px 16px; margin: 0 auto; max-width: 480px;
+    }
+    .copy-block textarea {
+      width: 100%; border: none; resize: none; font-family: inherit;
+      font-size: 14px; color: #333; line-height: 1.5; background: transparent;
+    }
+    .copy-block textarea:focus { outline: none; }
+    .copy-btn {
+      margin-top: 10px; padding: 8px 18px; font-size: 13px; font-weight: 600;
+      background: #1a1a1a; color: #fff; border: none; border-radius: 4px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { opacity: 0.85; }
+
+    .no-responses { font-size: 14px; color: #888; padding: 24px 0; text-align: center; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-logo">FINO</div>
+    <div class="header-sub">Future Is Now Operations</div>
+  </div>
+
+  <div class="main">
+    <div id="loading" class="loading">Loading…</div>
+
+    <div id="denied-screen" class="status-screen" style="display:none;">
+      <h2>Access denied.</h2>
+      <p>This admin link is invalid or does not match.</p>
+    </div>
+
+    <div id="notfound-screen" class="status-screen" style="display:none;">
+      <h2>Room not found.</h2>
+      <p>This link may have expired or is invalid.<br>Need to schedule a new meeting? <a href="https://fino.website">fino.website</a></p>
+    </div>
+
+    <div id="results-view" style="display:none;">
+      <h1 id="room-title"></h1>
+      <div class="meta">
+        Organized by <strong id="org-name"></strong> · <span id="resp-count"></span>
+      </div>
+
+      <div id="confirmed-banner" class="confirmed-banner" style="display:none;">
+        <div class="cb-label">Confirmed</div>
+        <div class="cb-date" id="cb-date"></div>
+        <div class="cb-block" id="cb-block"></div>
+      </div>
+
+      <div id="dates-grid"></div>
+
+      <div class="respondents" id="respondents-section">
+        <h3>Respondents</h3>
+        <ul class="resp-list" id="resp-list"></ul>
+      </div>
+    </div>
+
+    <div id="post-confirm" class="post-confirm" style="display:none;">
+      <h2>Meeting confirmed.</h2>
+      <p>Emails have been sent to all respondents who provided their address.</p>
+      <p id="post-confirm-detail"></p>
+      <div class="copy-block">
+        <textarea id="copy-text" rows="4" readonly></textarea>
+        <button class="copy-btn" onclick="copyConfirmText()">Copy to clipboard</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirm-overlay" class="confirm-overlay" style="display:none;">
+    <div class="confirm-dialog">
+      <h3>Confirm this slot?</h3>
+      <p id="confirm-detail"></p>
+      <div class="confirm-actions">
+        <button class="btn-cancel" onclick="closeConfirm()">Cancel</button>
+        <button class="btn-confirm" id="confirm-btn" onclick="doConfirm()">Confirm &amp; notify</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Law firm running slower than it should? <a href="mailto:hello@fino.website">hello@fino.website</a> · <a href="https://fino.website">fino.website</a>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script>
+    const SUPABASE_URL = 'https://selovqhwipyakrlezdbk.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_Qiaba6XGtfPcjkf85Eohxw_C1-j5hrA';
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const BLOCKS = [
+      { key: 'morning', label: 'Morning', time: '9 AM – 1 PM' },
+      { key: 'afternoon', label: 'Afternoon', time: '1 PM – 5 PM' },
+      { key: 'fullday', label: 'Full Day', time: '9 AM – 5 PM' }
+    ];
+
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'];
+
+    function formatDate(ds) {
+      const [y, m, d] = ds.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return DAYS[dt.getDay()] + ', ' + MONTHS[dt.getMonth()] + ' ' + d + ', ' + y;
+    }
+
+    function blockLabel(key) {
+      const b = BLOCKS.find(bl => bl.key === key);
+      return b ? b.label + ' (' + b.time + ')' : key;
+    }
+
+    let room = null;
+    let responses = [];
+    let pendingDate = null;
+    let pendingBlock = null;
+
+    async function init() {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('token');
+      const admin = params.get('admin');
+
+      if (!token || !admin) {
+        show('denied-screen');
+        return;
+      }
+
+      const { data: roomData, error: roomErr } = await sb
+        .from('rooms')
+        .select('*')
+        .eq('token', token)
+        .single();
+
+      if (roomErr || !roomData) {
+        show('notfound-screen');
+        return;
+      }
+
+      if (roomData.admin_token !== admin) {
+        show('denied-screen');
+        return;
+      }
+
+      room = roomData;
+
+      const { data: respData } = await sb
+        .from('responses')
+        .select('*')
+        .eq('room_token', token)
+        .order('created_at', { ascending: true });
+
+      responses = respData || [];
+
+      render();
+    }
+
+    function show(id) {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById(id).style.display = '';
+    }
+
+    function render() {
+      document.getElementById('room-title').textContent = room.title;
+      document.getElementById('org-name').textContent = room.organizer_name;
+      document.getElementById('resp-count').textContent = responses.length + ' response' + (responses.length === 1 ? '' : 's');
+
+      const isConfirmed = room.is_confirmed;
+
+      if (isConfirmed) {
+        document.getElementById('cb-date').textContent = formatDate(room.confirmed_date);
+        document.getElementById('cb-block').textContent = blockLabel(room.confirmed_block);
+        document.getElementById('confirmed-banner').style.display = '';
+      }
+
+      renderGrid(isConfirmed);
+      renderRespondents();
+
+      show('results-view');
+    }
+
+    function renderGrid(isConfirmed) {
+      const grid = document.getElementById('dates-grid');
+      const totalResp = responses.length;
+      const sorted = [...room.available_dates].sort();
+
+      sorted.forEach(date => {
+        const section = document.createElement('div');
+        section.className = 'date-section';
+
+        const heading = document.createElement('div');
+        heading.className = 'date-heading';
+        heading.textContent = formatDate(date);
+        section.appendChild(heading);
+
+        BLOCKS.forEach(block => {
+          const matchingResps = responses.filter(r =>
+            r.selections.some(s => s.date === date && s.block === block.key)
+          );
+          const count = matchingResps.length;
+          const names = matchingResps.map(r => r.name);
+
+          let pillClass, pillText;
+          if (totalResp === 0) {
+            pillClass = 'gray';
+            pillText = '0 of 0';
+          } else if (count === totalResp) {
+            pillClass = 'green';
+            pillText = count + ' of ' + totalResp;
+          } else if (count > 0) {
+            pillClass = 'yellow';
+            pillText = count + ' of ' + totalResp;
+          } else {
+            pillClass = 'gray';
+            pillText = '0 of ' + totalResp;
+          }
+
+          const row = document.createElement('div');
+          row.className = 'slot-row';
+
+          const label = document.createElement('div');
+          label.className = 'slot-label';
+          label.textContent = block.label;
+          row.appendChild(label);
+
+          const pill = document.createElement('button');
+          pill.className = 'slot-pill ' + pillClass;
+          pill.textContent = pillText;
+
+          if (!isConfirmed && count > 0) {
+            pill.addEventListener('click', () => openConfirm(date, block.key));
+          } else if (count === 0) {
+            pill.style.cursor = 'default';
+          }
+          if (isConfirmed) {
+            pill.style.cursor = 'default';
+          }
+
+          row.appendChild(pill);
+
+          if (names.length > 0) {
+            const namesEl = document.createElement('div');
+            namesEl.className = 'slot-names';
+            namesEl.textContent = names.join(', ');
+            row.appendChild(namesEl);
+          }
+
+          section.appendChild(row);
+        });
+
+        grid.appendChild(section);
+      });
+
+      if (responses.length === 0) {
+        const noResp = document.createElement('div');
+        noResp.className = 'no-responses';
+        noResp.textContent = 'No responses yet. Share your scheduling link and check back.';
+        grid.appendChild(noResp);
+      }
+    }
+
+    function renderRespondents() {
+      const list = document.getElementById('resp-list');
+      if (responses.length === 0) {
+        document.getElementById('respondents-section').style.display = 'none';
+        return;
+      }
+
+      responses.forEach(r => {
+        const li = document.createElement('li');
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'resp-name';
+        nameSpan.textContent = r.name;
+        li.appendChild(nameSpan);
+
+        if (r.email) {
+          const emailSpan = document.createElement('span');
+          emailSpan.className = 'resp-email';
+          emailSpan.textContent = r.email;
+          li.appendChild(emailSpan);
+        }
+        list.appendChild(li);
+      });
+    }
+
+    function openConfirm(date, blockKey) {
+      pendingDate = date;
+      pendingBlock = blockKey;
+      document.getElementById('confirm-detail').textContent =
+        'You are about to confirm ' + formatDate(date) + ' — ' + blockLabel(blockKey) +
+        '. All respondents with an email on file will be notified.';
+      document.getElementById('confirm-overlay').style.display = '';
+    }
+
+    function closeConfirm() {
+      pendingDate = null;
+      pendingBlock = null;
+      document.getElementById('confirm-overlay').style.display = 'none';
+    }
+
+    async function doConfirm() {
+      const btn = document.getElementById('confirm-btn');
+      btn.disabled = true;
+      btn.textContent = 'Confirming…';
+
+      const { error } = await sb
+        .from('rooms')
+        .update({
+          is_confirmed: true,
+          confirmed_date: pendingDate,
+          confirmed_block: pendingBlock
+        })
+        .eq('token', room.token)
+        .eq('admin_token', room.admin_token);
+
+      if (error) {
+        alert('Failed to confirm. Please try again.');
+        console.error(error);
+        btn.disabled = false;
+        btn.textContent = 'Confirm & notify';
+        return;
+      }
+
+      // Send emails to respondents
+      const emails = responses
+        .filter(r => r.email)
+        .map(r => r.email);
+
+      const dateStr = formatDate(pendingDate);
+      const blockStr = blockLabel(pendingBlock);
+
+      if (emails.length > 0) {
+        try {
+          await sb.functions.invoke('send-email', {
+            body: {
+              to: emails,
+              subject: 'Meeting confirmed: ' + room.title,
+              body: '<p>Your meeting <strong>' + room.title + '</strong> is confirmed for '
+                + dateStr + ' — ' + blockStr + '.</p>'
+                + '<p style="color:#999;font-size:12px;">Scheduled via FINO Scheduler · <a href="https://fino.website">fino.website</a></p>'
+            }
+          });
+        } catch (e) {
+          console.error('Email send failed:', e);
+        }
+      }
+
+      // Show post-confirm screen
+      document.getElementById('confirm-overlay').style.display = 'none';
+      document.getElementById('results-view').style.display = 'none';
+
+      document.getElementById('post-confirm-detail').textContent =
+        dateStr + ' — ' + blockStr;
+
+      const copyText = room.title + ' is confirmed.\n'
+        + dateStr + ' — ' + blockStr + '\n\n'
+        + 'Scheduled via FINO Scheduler · fino.website';
+      document.getElementById('copy-text').value = copyText;
+
+      document.getElementById('post-confirm').style.display = '';
+    }
+
+    function copyConfirmText() {
+      const ta = document.getElementById('copy-text');
+      navigator.clipboard.writeText(ta.value).then(() => {
+        const btn = ta.nextElementSibling;
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = orig, 1500);
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

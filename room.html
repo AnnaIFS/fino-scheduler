@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FINO Scheduler — Pick Your Availability</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #FAFAFA;
+      color: #1a1a1a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header { padding: 20px 24px 12px; }
+    .header-logo { font-size: 28px; font-weight: 700; font-style: italic; color: #EF3E23; line-height: 1; }
+    .header-sub { font-size: 12px; color: #888; margin-top: 2px; }
+
+    .footer { text-align: center; padding: 24px 16px; font-size: 12px; color: #999; margin-top: auto; }
+    .footer a { color: #999; }
+
+    .main { max-width: 600px; margin: 0 auto; padding: 40px 24px; width: 100%; flex: 1; }
+
+    h1 { font-size: 26px; font-weight: 700; line-height: 1.25; margin-bottom: 12px; }
+
+    .org-message {
+      background: #FFF9E0; border: 1px solid #FFC709; border-radius: 8px;
+      padding: 14px 16px; margin-bottom: 24px; font-size: 14px; line-height: 1.5; color: #444;
+    }
+    .org-message-label { font-weight: 600; font-size: 12px; color: #888; margin-bottom: 4px; }
+
+    .form-group { margin-bottom: 20px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    label .hint { font-weight: 400; color: #777; font-size: 13px; }
+
+    input[type="text"], input[type="email"] {
+      width: 100%; padding: 10px 12px; font-size: 15px;
+      border: 1px solid #ccc; border-radius: 6px; background: #fff;
+      font-family: inherit; transition: border-color 0.15s;
+    }
+    input:focus { outline: none; border-color: #EF3E23; }
+
+    /* Date cards */
+    .date-card {
+      background: #fff; border: 1px solid #e0e0e0; border-radius: 8px;
+      padding: 14px 16px; margin-bottom: 12px;
+    }
+    .date-card-label {
+      font-size: 15px; font-weight: 600; margin-bottom: 10px;
+    }
+    .block-toggles { display: flex; gap: 8px; flex-wrap: wrap; }
+    .block-btn {
+      padding: 8px 16px; font-size: 14px; font-weight: 500;
+      border: 1px solid #ccc; border-radius: 6px; background: #fff;
+      cursor: pointer; font-family: inherit; transition: all 0.12s;
+      color: #555; user-select: none;
+    }
+    .block-btn:hover { border-color: #999; }
+    .block-btn.selected {
+      background: #EF3E23; color: #fff; border-color: #EF3E23;
+    }
+    .block-btn.selected:hover { background: #d63520; }
+
+    .btn {
+      display: inline-block; padding: 12px 28px; font-size: 16px; font-weight: 600;
+      color: #fff; background: #EF3E23; border: none; border-radius: 6px;
+      cursor: pointer; font-family: inherit; transition: opacity 0.15s; margin-top: 8px;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .error-msg { color: #EF3E23; font-size: 13px; margin-top: 4px; }
+
+    /* Status screens */
+    .status-screen { text-align: center; padding: 60px 20px; }
+    .status-screen h2 { font-size: 22px; margin-bottom: 12px; }
+    .status-screen p { font-size: 16px; color: #555; line-height: 1.5; }
+    .status-screen a { color: #EF3E23; }
+
+    .loading { text-align: center; padding: 80px 20px; color: #888; font-size: 15px; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-logo">FINO</div>
+    <div class="header-sub">Future Is Now Operations</div>
+  </div>
+
+  <div class="main">
+    <div id="loading" class="loading">Loading…</div>
+
+    <!-- Confirmed / expired -->
+    <div id="confirmed-screen" class="status-screen" style="display:none;">
+      <h2>This meeting has already been scheduled.</h2>
+      <p>Contact the organizer for details.</p>
+    </div>
+
+    <!-- Not found -->
+    <div id="notfound-screen" class="status-screen" style="display:none;">
+      <h2>Scheduling link not found.</h2>
+      <p>This link may have expired or is invalid.<br>Need to schedule a new meeting? <a href="https://fino.website">fino.website</a></p>
+    </div>
+
+    <!-- Availability form -->
+    <div id="avail-form" style="display:none;">
+      <h1 id="room-title"></h1>
+      <div id="org-message-wrap" style="display:none;">
+        <div class="org-message">
+          <div class="org-message-label">Message from organizer</div>
+          <div id="org-message-text"></div>
+        </div>
+      </div>
+
+      <form id="response-form" novalidate>
+        <div class="form-group">
+          <label for="resp-name">Your name</label>
+          <input type="text" id="resp-name" required placeholder="e.g. Alex Chen">
+        </div>
+
+        <div class="form-group">
+          <label for="resp-email">Your email <span class="hint">— get the confirmed date sent to you automatically (optional)</span></label>
+          <input type="email" id="resp-email" placeholder="alex@lawfirm.com">
+        </div>
+
+        <div class="form-group">
+          <label>Select your availability</label>
+          <div id="dates-container"></div>
+          <div class="error-msg" id="selection-error" style="display:none;"></div>
+        </div>
+
+        <button type="submit" class="btn" id="submit-btn">Submit availability</button>
+      </form>
+    </div>
+
+    <!-- Thank you -->
+    <div id="thanks-screen" class="status-screen" style="display:none;">
+      <h2 id="thanks-msg"></h2>
+      <p>The organizer will confirm a date soon.</p>
+    </div>
+  </div>
+
+  <div class="footer">
+    Law firm running slower than it should? <a href="mailto:hello@fino.website">hello@fino.website</a> · <a href="https://fino.website">fino.website</a>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script>
+    // ---- CONFIG ----
+    const SUPABASE_URL = 'https://selovqhwipyakrlezdbk.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_Qiaba6XGtfPcjkf85Eohxw_C1-j5hrA';
+    // ----------------
+
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const BLOCKS = [
+      { key: 'morning', label: 'Morning', time: '9 AM – 1 PM' },
+      { key: 'afternoon', label: 'Afternoon', time: '1 PM – 5 PM' },
+      { key: 'fullday', label: 'Full Day', time: '9 AM – 5 PM' }
+    ];
+
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'];
+
+    function formatDate(ds) {
+      const [y, m, d] = ds.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return DAYS[dt.getDay()] + ', ' + MONTHS[dt.getMonth()] + ' ' + d + ', ' + y;
+    }
+
+    // Selections: { "2026-03-20": Set(["morning", "fullday"]), ... }
+    let selections = {};
+    let room = null;
+
+    function getBaseUrl() {
+      return window.location.href.replace(/\/[^/]*(\?.*)?$/, '');
+    }
+
+    async function init() {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('token');
+
+      if (!token) {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('notfound-screen').style.display = '';
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('rooms')
+        .select('token, title, message, organizer_name, organizer_email, available_dates, is_confirmed')
+        .eq('token', token)
+        .single();
+
+      if (error || !data) {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('notfound-screen').style.display = '';
+        return;
+      }
+
+      room = data;
+
+      if (room.is_confirmed) {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('confirmed-screen').style.display = '';
+        return;
+      }
+
+      // Show form
+      document.getElementById('room-title').textContent = room.title;
+
+      if (room.message) {
+        document.getElementById('org-message-text').textContent = room.message;
+        document.getElementById('org-message-wrap').style.display = '';
+      }
+
+      renderDates(room.available_dates);
+
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('avail-form').style.display = '';
+    }
+
+    function renderDates(dates) {
+      const container = document.getElementById('dates-container');
+      // Sort dates
+      const sorted = [...dates].sort();
+
+      sorted.forEach(ds => {
+        selections[ds] = new Set();
+
+        const card = document.createElement('div');
+        card.className = 'date-card';
+
+        const label = document.createElement('div');
+        label.className = 'date-card-label';
+        label.textContent = formatDate(ds);
+        card.appendChild(label);
+
+        const toggles = document.createElement('div');
+        toggles.className = 'block-toggles';
+
+        BLOCKS.forEach(block => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'block-btn';
+          btn.textContent = block.label;
+          btn.title = block.time;
+          btn.addEventListener('click', () => {
+            if (selections[ds].has(block.key)) {
+              selections[ds].delete(block.key);
+              btn.classList.remove('selected');
+            } else {
+              selections[ds].add(block.key);
+              btn.classList.add('selected');
+            }
+            document.getElementById('selection-error').style.display = 'none';
+          });
+          toggles.appendChild(btn);
+        });
+
+        card.appendChild(toggles);
+        container.appendChild(card);
+      });
+    }
+
+    function getSelectionArray() {
+      const result = [];
+      for (const [date, blocks] of Object.entries(selections)) {
+        for (const block of blocks) {
+          result.push({ date, block });
+        }
+      }
+      return result;
+    }
+
+    async function sendOrganizerEmail(respName) {
+      try {
+        await supabase.functions.invoke('notify-organizer', {
+          body: {
+            room_token: room.token,
+            respondent_name: respName
+          }
+        });
+      } catch (e) {
+        console.error('Email send failed:', e);
+      }
+    }
+
+    // Form submit
+    document.getElementById('response-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const name = document.getElementById('resp-name').value.trim();
+      const email = document.getElementById('resp-email').value.trim() || null;
+
+      if (!name) {
+        alert('Please enter your name.');
+        return;
+      }
+
+      const selArray = getSelectionArray();
+      if (selArray.length === 0) {
+        const errEl = document.getElementById('selection-error');
+        errEl.textContent = 'Please select at least one time block.';
+        errEl.style.display = '';
+        return;
+      }
+
+      const submitBtn = document.getElementById('submit-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting…';
+
+      const { error } = await supabase.from('responses').insert({
+        room_token: room.token,
+        name,
+        email,
+        selections: selArray
+      });
+
+      if (error) {
+        alert('Something went wrong. Please try again.');
+        console.error(error);
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit availability';
+        return;
+      }
+
+      // Send email to organizer (fire and forget)
+      sendOrganizerEmail(name);
+
+      // Show thanks
+      document.getElementById('avail-form').style.display = 'none';
+      document.getElementById('thanks-msg').textContent = 'Thanks ' + name + '.';
+      document.getElementById('thanks-screen').style.display = '';
+    });
+
+    init();
+  </script>
+</body>
+</html>

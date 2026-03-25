@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FINO Scheduler — Stop the Email Chain</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #FAFAFA;
+      color: #1a1a1a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header { padding: 20px 24px 12px; }
+    .header-logo { font-size: 28px; font-weight: 700; font-style: italic; color: #EF3E23; line-height: 1; }
+    .header-sub { font-size: 12px; color: #888; margin-top: 2px; }
+
+    .footer { text-align: center; padding: 24px 16px; font-size: 12px; color: #999; margin-top: auto; }
+    .footer a { color: #999; }
+
+    .main { max-width: 600px; margin: 0 auto; padding: 40px 24px; width: 100%; flex: 1; }
+
+    h1 { font-size: 28px; font-weight: 700; line-height: 1.25; margin-bottom: 8px; }
+    .subline { font-size: 16px; color: #555; margin-bottom: 36px; line-height: 1.5; }
+
+    .form-group { margin-bottom: 20px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    label .hint { font-weight: 400; color: #777; font-size: 13px; }
+
+    input[type="text"], input[type="email"], input[type="date"], textarea {
+      width: 100%; padding: 10px 12px; font-size: 15px;
+      border: 1px solid #ccc; border-radius: 6px; background: #fff;
+      font-family: inherit; transition: border-color 0.15s;
+    }
+    input:focus, textarea:focus { outline: none; border-color: #EF3E23; }
+    textarea { resize: vertical; min-height: 80px; }
+
+    .btn {
+      display: inline-block; padding: 12px 28px; font-size: 16px; font-weight: 600;
+      color: #fff; background: #EF3E23; border: none; border-radius: 6px;
+      cursor: pointer; font-family: inherit; transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .error-msg { color: #EF3E23; font-size: 13px; margin-top: 4px; display: none; }
+
+    /* Mode toggle */
+    .mode-toggle {
+      display: flex; gap: 0; margin-bottom: 16px; border: 1px solid #ccc; border-radius: 6px; overflow: hidden;
+    }
+    .mode-toggle button {
+      flex: 1; padding: 10px 12px; font-size: 14px; font-weight: 600;
+      border: none; background: #fff; color: #555; cursor: pointer;
+      font-family: inherit; transition: all 0.15s;
+    }
+    .mode-toggle button.active { background: #EF3E23; color: #fff; }
+    .mode-toggle button:not(.active):hover { background: #f5f5f5; }
+
+    /* Range picker */
+    .range-row { display: flex; gap: 12px; margin-bottom: 12px; }
+    .range-row .form-group { flex: 1; margin-bottom: 0; }
+
+    /* Calendar */
+    .calendar-wrap { margin-bottom: 20px; }
+    .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .cal-nav button {
+      background: none; border: 1px solid #ccc; border-radius: 4px;
+      padding: 4px 12px; cursor: pointer; font-size: 14px; font-family: inherit;
+    }
+    .cal-nav button:hover { background: #f0f0f0; }
+    .cal-nav span { font-weight: 600; font-size: 15px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-grid .cal-header { font-size: 11px; font-weight: 600; color: #888; text-align: center; padding: 4px 0; }
+    .cal-day {
+      aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+      font-size: 14px; border-radius: 6px; cursor: pointer; border: 1px solid transparent;
+      transition: all 0.12s; user-select: none;
+    }
+    .cal-day:hover { background: #f0f0f0; }
+    .cal-day.empty { cursor: default; }
+    .cal-day.empty:hover { background: transparent; }
+    .cal-day.past { color: #ccc; cursor: default; }
+    .cal-day.past:hover { background: transparent; }
+    .cal-day.selected { background: #EF3E23; color: #fff; border-color: #EF3E23; }
+    .cal-day.selected:hover { background: #d63520; }
+    .cal-day.out-of-range { color: #ccc; cursor: default; }
+    .cal-day.out-of-range:hover { background: transparent; }
+
+    .selected-count { font-size: 13px; color: #555; margin-top: 8px; }
+    .selected-count strong { color: #EF3E23; }
+
+    /* Result links */
+    .result-screen { display: none; }
+    .result-screen h2 { font-size: 22px; margin-bottom: 24px; }
+    .link-block { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .link-block .link-label { font-size: 13px; font-weight: 600; color: #555; margin-bottom: 8px; }
+    .link-row { display: flex; align-items: center; gap: 8px; }
+    .link-row input {
+      flex: 1; padding: 8px 10px; font-size: 14px;
+      border: 1px solid #ddd; border-radius: 4px; background: #f5f5f5; font-family: monospace;
+    }
+    .copy-btn {
+      padding: 8px 14px; font-size: 13px; font-weight: 600;
+      background: #1a1a1a; color: #fff; border: none; border-radius: 4px;
+      cursor: pointer; white-space: nowrap;
+    }
+    .copy-btn:hover { opacity: 0.85; }
+    .link-block.admin { border-color: #FFC709; background: #FFFDF0; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-logo">FINO</div>
+    <div class="header-sub">Future Is Now Operations</div>
+  </div>
+
+  <div class="main">
+    <div id="create-form">
+      <h1>Stop the email chain.<br>Find a date in one link.</h1>
+      <p class="subline">Share one link. Everyone picks their availability. You confirm the date.</p>
+
+      <form id="room-form" novalidate>
+        <div class="form-group">
+          <label for="title">Meeting title</label>
+          <input type="text" id="title" required placeholder="e.g. Smith v. Jones Mediation">
+        </div>
+
+        <div class="form-group">
+          <label>Scheduling mode</label>
+          <div class="mode-toggle">
+            <button type="button" id="mode-specific" class="active" onclick="setMode('specific')">I have specific dates</button>
+            <button type="button" id="mode-range" onclick="setMode('range')">Pick from a range</button>
+          </div>
+        </div>
+
+        <!-- Range picker (hidden by default) -->
+        <div id="range-section" style="display:none;">
+          <div class="range-row">
+            <div class="form-group">
+              <label for="range-start">Start date</label>
+              <input type="date" id="range-start">
+            </div>
+            <div class="form-group">
+              <label for="range-end">End date</label>
+              <input type="date" id="range-end">
+            </div>
+          </div>
+          <div class="error-msg" id="range-error"></div>
+        </div>
+
+        <!-- Calendar -->
+        <div class="form-group">
+          <label>Select available dates <span class="hint" id="cal-hint">— click dates on the calendar</span></label>
+          <div class="calendar-wrap" id="calendar-wrap"></div>
+          <div class="selected-count" id="selected-count"></div>
+          <div class="error-msg" id="dates-error"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="org-name">Your name</label>
+          <input type="text" id="org-name" required placeholder="e.g. Jane Rivera">
+        </div>
+
+        <div class="form-group">
+          <label for="org-email">Your email <span class="hint">— you'll get an email each time someone responds</span></label>
+          <input type="email" id="org-email" required placeholder="jane@lawfirm.com">
+        </div>
+
+        <div class="form-group">
+          <label for="message">Message to participants <span class="hint">(optional)</span></label>
+          <textarea id="message" placeholder="e.g. Please select all dates you're available for mediation."></textarea>
+        </div>
+
+        <button type="submit" class="btn" id="submit-btn">Create scheduling link</button>
+      </form>
+    </div>
+
+    <div id="result-screen" class="result-screen">
+      <h2>Your room is ready.</h2>
+      <div class="link-block">
+        <div class="link-label">Share this link with everyone</div>
+        <div class="link-row">
+          <input type="text" id="share-link" readonly>
+          <button class="copy-btn" onclick="copyLink('share-link', this)">Copy</button>
+        </div>
+      </div>
+      <div class="link-block admin">
+        <div class="link-label">Your private results link — bookmark this</div>
+        <div class="link-row">
+          <input type="text" id="admin-link" readonly>
+          <button class="copy-btn" onclick="copyLink('admin-link', this)">Copy</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Law firm running slower than it should? <a href="mailto:hello@fino.website">hello@fino.website</a> · <a href="https://fino.website">fino.website</a>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script>
+    // ---- CONFIG ----
+    const SUPABASE_URL = 'https://selovqhwipyakrlezdbk.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_Qiaba6XGtfPcjkf85Eohxw_C1-j5hrA';
+    // ----------------
+
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function generateToken(len) {
+      const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      const arr = new Uint8Array(len);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, b => chars[b % chars.length]).join('');
+    }
+
+    function getBaseUrl() {
+      return window.location.href.replace(/\/[^/]*$/, '');
+    }
+
+    // ---- State ----
+    let mode = 'specific';
+    let selectedDates = new Set();
+    let calYear, calMonth;
+    let rangeStart = null, rangeEnd = null;
+
+    const now = new Date();
+    calYear = now.getFullYear();
+    calMonth = now.getMonth();
+
+    const todayStr = toDateStr(now);
+
+    function toDateStr(d) {
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function parseDate(s) {
+      const [y, m, d] = s.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    // ---- Mode toggle ----
+    function setMode(m) {
+      mode = m;
+      document.getElementById('mode-specific').classList.toggle('active', m === 'specific');
+      document.getElementById('mode-range').classList.toggle('active', m === 'range');
+      document.getElementById('range-section').style.display = m === 'range' ? '' : 'none';
+      document.getElementById('cal-hint').textContent = m === 'specific'
+        ? '— click dates on the calendar'
+        : '— select a range above, then click days to include';
+
+      rangeStart = null;
+      rangeEnd = null;
+      selectedDates.clear();
+      document.getElementById('range-start').value = '';
+      document.getElementById('range-end').value = '';
+      document.getElementById('range-error').style.display = 'none';
+      renderCalendar();
+      updateCount();
+    }
+
+    // ---- Range inputs ----
+    const rangeStartInput = document.getElementById('range-start');
+    const rangeEndInput = document.getElementById('range-end');
+    rangeStartInput.min = todayStr;
+    rangeEndInput.min = todayStr;
+
+    function onRangeChange() {
+      const errEl = document.getElementById('range-error');
+      errEl.style.display = 'none';
+
+      if (rangeStartInput.value) {
+        rangeEndInput.min = rangeStartInput.value;
+      }
+      if (!rangeStartInput.value || !rangeEndInput.value) {
+        rangeStart = null;
+        rangeEnd = null;
+        selectedDates.clear();
+        renderCalendar();
+        updateCount();
+        return;
+      }
+
+      const s = parseDate(rangeStartInput.value);
+      const e = parseDate(rangeEndInput.value);
+      const diffDays = (e - s) / (1000 * 60 * 60 * 24);
+
+      if (e < s) {
+        errEl.textContent = 'End date must be after start date.';
+        errEl.style.display = 'block';
+        rangeStart = null; rangeEnd = null;
+        selectedDates.clear();
+        renderCalendar();
+        updateCount();
+        return;
+      }
+      if (diffDays > 16 * 7) {
+        errEl.textContent = 'Range cannot exceed 16 weeks.';
+        errEl.style.display = 'block';
+        rangeStart = null; rangeEnd = null;
+        selectedDates.clear();
+        renderCalendar();
+        updateCount();
+        return;
+      }
+
+      rangeStart = rangeStartInput.value;
+      rangeEnd = rangeEndInput.value;
+
+      // Keep only dates within new range
+      for (const d of [...selectedDates]) {
+        if (d < rangeStart || d > rangeEnd) selectedDates.delete(d);
+      }
+
+      // Jump calendar to range start month
+      const rs = parseDate(rangeStart);
+      calYear = rs.getFullYear();
+      calMonth = rs.getMonth();
+
+      renderCalendar();
+      updateCount();
+    }
+
+    rangeStartInput.addEventListener('change', onRangeChange);
+    rangeEndInput.addEventListener('change', onRangeChange);
+
+    // ---- Calendar rendering ----
+    const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'];
+
+    function renderCalendar() {
+      const wrap = document.getElementById('calendar-wrap');
+      let html = '';
+
+      html += '<div class="cal-nav">';
+      html += '<button type="button" onclick="navMonth(-1)">&larr;</button>';
+      html += '<span>' + MONTHS[calMonth] + ' ' + calYear + '</span>';
+      html += '<button type="button" onclick="navMonth(1)">&rarr;</button>';
+      html += '</div>';
+
+      html += '<div class="cal-grid">';
+      for (const d of DAYS) html += '<div class="cal-header">' + d + '</div>';
+
+      const firstDay = new Date(calYear, calMonth, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+      for (let i = 0; i < firstDay; i++) html += '<div class="cal-day empty"></div>';
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const ds = calYear + '-' + String(calMonth + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        const isPast = ds < todayStr;
+        const isSelected = selectedDates.has(ds);
+        const outOfRange = mode === 'range' && rangeStart && rangeEnd && (ds < rangeStart || ds > rangeEnd);
+        const noRange = mode === 'range' && (!rangeStart || !rangeEnd);
+
+        let cls = 'cal-day';
+        if (isPast) cls += ' past';
+        else if (outOfRange || noRange) cls += ' out-of-range';
+        else if (isSelected) cls += ' selected';
+
+        const clickable = !isPast && !outOfRange && !noRange;
+        html += '<div class="' + cls + '"' + (clickable ? ' onclick="toggleDate(\'' + ds + '\')"' : '') + '>' + day + '</div>';
+      }
+
+      html += '</div>';
+      wrap.innerHTML = html;
+    }
+
+    function navMonth(dir) {
+      calMonth += dir;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    }
+
+    function toggleDate(ds) {
+      if (selectedDates.has(ds)) selectedDates.delete(ds);
+      else selectedDates.add(ds);
+      renderCalendar();
+      updateCount();
+    }
+
+    function updateCount() {
+      const el = document.getElementById('selected-count');
+      const n = selectedDates.size;
+      el.innerHTML = n === 0 ? '' : '<strong>' + n + '</strong> date' + (n === 1 ? '' : 's') + ' selected';
+      document.getElementById('dates-error').style.display = 'none';
+    }
+
+    renderCalendar();
+
+    // ---- Form submit ----
+    document.getElementById('room-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const title = document.getElementById('title').value.trim();
+      const orgName = document.getElementById('org-name').value.trim();
+      const orgEmail = document.getElementById('org-email').value.trim();
+      const message = document.getElementById('message').value.trim() || null;
+
+      if (!title || !orgName || !orgEmail) {
+        alert('Please fill in all required fields.');
+        return;
+      }
+
+      if (selectedDates.size === 0) {
+        const errEl = document.getElementById('dates-error');
+        errEl.textContent = 'Please select at least one available date.';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      const submitBtn = document.getElementById('submit-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Creating…';
+
+      const token = generateToken(8);
+      const adminToken = generateToken(16);
+
+      const sortedDates = [...selectedDates].sort();
+
+      const { error } = await supabase.from('rooms').insert({
+        token,
+        admin_token: adminToken,
+        title,
+        message,
+        organizer_name: orgName,
+        organizer_email: orgEmail,
+        available_dates: sortedDates
+      });
+
+      if (error) {
+        alert('Something went wrong. Please try again.');
+        console.error(error);
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Create scheduling link';
+        return;
+      }
+
+      const base = getBaseUrl();
+      document.getElementById('share-link').value = base + '/room.html?token=' + token;
+      document.getElementById('admin-link').value = base + '/results.html?token=' + token + '&admin=' + adminToken;
+
+      document.getElementById('create-form').style.display = 'none';
+      document.getElementById('result-screen').style.display = 'block';
+    });
+
+    function copyLink(inputId, btn) {
+      const input = document.getElementById(inputId);
+      navigator.clipboard.writeText(input.value).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = orig, 1500);
+      });
+    }
+  </script>
+</body>
+</html>
