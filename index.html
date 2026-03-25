@@ -205,26 +205,7 @@
     Law firm running slower than it should? <a href="mailto:hello@fino.website">hello@fino.website</a> · <a href="https://fino.website">fino.website</a>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script>
-    // ---- CONFIG ----
-    const SUPABASE_URL = 'https://selovqhwipyakrlezdbk.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_Qiaba6XGtfPcjkf85Eohxw_C1-j5hrA';
-    // ----------------
-
-    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    function generateToken(len) {
-      const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-      const arr = new Uint8Array(len);
-      crypto.getRandomValues(arr);
-      return Array.from(arr, b => chars[b % chars.length]).join('');
-    }
-
-    function getBaseUrl() {
-      return window.location.href.replace(/\/[^/]*$/, '');
-    }
-
     // ---- State ----
     let mode = 'specific';
     let selectedDates = new Set();
@@ -397,7 +378,35 @@
 
     renderCalendar();
 
-    // ---- Form submit ----
+    function copyLink(inputId, btn) {
+      const input = document.getElementById(inputId);
+      navigator.clipboard.writeText(input.value).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = orig, 1500);
+      });
+    }
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script>
+    // ---- Supabase + Form submit (loaded after UI) ----
+    const SUPABASE_URL = 'https://selovqhwipyakrlezdbk.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_Qiaba6XGtfPcjkf85Eohxw_C1-j5hrA';
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function generateToken(len) {
+      const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      const arr = new Uint8Array(len);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, b => chars[b % chars.length]).join('');
+    }
+
+    function getBaseUrl() {
+      return window.location.href.replace(/\/[^/]*$/, '');
+    }
+
     document.getElementById('room-form').addEventListener('submit', async (e) => {
       e.preventDefault();
 
@@ -427,7 +436,7 @@
 
       const sortedDates = [...selectedDates].sort();
 
-      const { error } = await supabase.from('rooms').insert({
+      const { error } = await sb.from('rooms').insert({
         token,
         admin_token: adminToken,
         title,
@@ -452,15 +461,6 @@
       document.getElementById('create-form').style.display = 'none';
       document.getElementById('result-screen').style.display = 'block';
     });
-
-    function copyLink(inputId, btn) {
-      const input = document.getElementById(inputId);
-      navigator.clipboard.writeText(input.value).then(() => {
-        const orig = btn.textContent;
-        btn.textContent = 'Copied!';
-        setTimeout(() => btn.textContent = orig, 1500);
-      });
-    }
   </script>
 </body>
 </html>
